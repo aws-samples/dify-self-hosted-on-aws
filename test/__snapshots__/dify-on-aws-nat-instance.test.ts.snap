@@ -3705,7 +3705,7 @@ exports[`Snapshot test (with NAT instance) 1`] = `
         "ImageId": {
           "Ref": "SsmParameterValueawsserviceamiamazonlinuxlatestal2023amikernel61arm64C96584B6F00A464EAD1953AFF4B05118Parameter",
         },
-        "InstanceType": "t4g.micro",
+        "InstanceType": "t4g.small",
         "NetworkInterfaces": [
           {
             "AssociatePublicIpAddress": true,
