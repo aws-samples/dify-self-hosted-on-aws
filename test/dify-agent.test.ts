@@ -1153,7 +1153,7 @@ describe('the closed VPC needs exactly one existing endpoint of each service', (
 
 // ---- an existing VPC (vpcId) ----
 
-describe('AgentServices refuses an existing VPC (vpcId)', () => {
+describe('AgentServices with an existing VPC (vpcId)', () => {
   const LOOKUP_VPC_ID = 'vpc-12345678';
   const subnet = (n: number, az: string) => ({
     subnetId: `subnet-0000000${n}`,
@@ -1172,7 +1172,7 @@ describe('AgentServices refuses an existing VPC (vpcId)', () => {
   };
 
   test(
-    'the stack builds with the looked-up VPC, and only new AgentServices throws the existing-VPC message',
+    'the stack builds with the looked-up VPC, and new AgentServices with vpcEndpointSecurityGroupIds synthesizes',
     () => {
       // the context key of the lookup is the one a first synth reports as missing
       const first = new cdk.App();
@@ -1189,7 +1189,19 @@ describe('AgentServices refuses an existing VPC (vpcId)', () => {
       }).not.toThrow();
       expect(vpc.vpcId).toBe(LOOKUP_VPC_ID);
       expect(vpc instanceof ec2.Vpc).toBe(false);
-      expect(() => newAgent(stack)).toThrow(/AgentServices cannot be used with an existing VPC/);
+      expect(() => {
+        new AgentServices(stack, 'Agent', {
+          cluster: stack.node.findChild('Cluster') as ecs.Cluster,
+          vpc,
+          redis: stack.node.findChild('Redis') as Redis,
+          api: stack.node.findChild('ApiService') as ApiService,
+          web: stack.node.findChild('WebService') as WebService,
+          storageBucket: stack.node.findChild('StorageBucket') as Bucket,
+          imageTag: '1.18.0',
+          vpcEndpointSecurityGroupIds: ['sg-0a1b2c3d4e5f60001'],
+        } as any);
+        Template.fromStack(stack);
+      }).not.toThrow();
     },
     SYNTH_TIMEOUT,
   );
