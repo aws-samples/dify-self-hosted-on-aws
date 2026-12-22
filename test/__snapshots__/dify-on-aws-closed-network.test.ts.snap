@@ -1489,6 +1489,10 @@ exports[`Snapshot test 1`] = `
                 "Value": "worker",
               },
               {
+                "Name": "CELERY_WORKER_AMOUNT",
+                "Value": "4",
+              },
+              {
                 "Name": "LOG_LEVEL",
                 "Value": "ERROR",
               },

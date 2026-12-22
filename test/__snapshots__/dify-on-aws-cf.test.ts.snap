@@ -1868,6 +1868,10 @@ exports[`Snapshot test (with CloudFront) 2`] = `
                 "Value": "worker",
               },
               {
+                "Name": "CELERY_WORKER_AMOUNT",
+                "Value": "4",
+              },
+              {
                 "Name": "LOG_LEVEL",
                 "Value": "ERROR",
               },

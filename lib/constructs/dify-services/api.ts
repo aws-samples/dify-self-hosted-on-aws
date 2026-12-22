@@ -232,6 +232,7 @@ export class ApiService extends Construct {
         : ecs.ContainerImage.fromRegistry(`langgenius/dify-api:${props.imageTag}`),
       environment: {
         MODE: 'worker',
+        CELERY_WORKER_AMOUNT: '4',
         // The log level for the application. Supported values are `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`
         LOG_LEVEL: debug ? 'DEBUG' : 'ERROR',
         // enable DEBUG mode to output more logs
