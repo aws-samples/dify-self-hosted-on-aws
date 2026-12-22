@@ -1,5 +1,7 @@
 # Upgrading from Dify 1.13 to 1.18
 
+[日本語](upgrade-1.13-to-1.18.ja.md)
+
 This page describes how to upgrade an existing deployment of this project from Dify 1.13.x to Dify 1.18.0, and what changes in your AWS resources.
 
 ## What changes
