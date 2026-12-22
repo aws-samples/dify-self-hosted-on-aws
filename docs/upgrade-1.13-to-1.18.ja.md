@@ -54,37 +54,25 @@ Aurora のデータベース、Redis、S3 バケット、ALB、CloudFront は置
 
 ## 任意: Dify Agent を有効にする
 
-Dify 1.18 では Agent（agent_backend と local_sandbox）が追加されました。このプロジェクトは `AgentServices` コンストラクト（[`agent.ts`](../lib/constructs/dify-services/agent.ts)）を用意しています。既定では有効になっていません。
+Dify 1.18 では Agent（agent_backend と local_sandbox）が追加されました。[`bin/cdk.ts`](../bin/cdk.ts) で `enableAgent: true` にすると、このプロジェクトは Agent と、local_sandbox の外への通信を絞る Squid のフォワードプロキシをデプロイします。既定では有効になっていません。
 
 前提:
 
-- VPC はこのスタックで作ったものであること。既存の VPC（`vpcId`）には対応していません。
 - `customEcrRepositoryName` を設定し、`npx ts-node scripts/copy-to-ecr.ts` でイメージを写してあること。このスクリプトは、Agent のイメージ（`dify-agent-backend`、`dify-agent-local-sandbox`。`difyImageTag` が 1.18.0 以降のときだけ）と、閉域の構成で使う Squid のイメージも写します。
-
-[`bin/cdk.ts`](../bin/cdk.ts) で、`DifyOnAwsStack` のあとにコンストラクトを追加します。
+- 既存の VPC（`vpcId`）を使う場合は、ECR（`ecr.api` と `ecr.dkr`）、Secrets Manager、CloudWatch Logs のインターフェースエンドポイント（プライベート DNS 有効）と、private（または isolated）サブネットのルートテーブルに付いた S3 ゲートウェイエンドポイントが、VPC にすでにあること。インターフェースエンドポイントのセキュリティグループ ID を `agentVpcEndpointSecurityGroupIds` に設定します。スタックは、Agent のサービスからこれらのセキュリティグループへの HTTPS を許可するだけで、エンドポイントは作りません。エンドポイントにカスタムのエンドポイントポリシーがある場合は、Agent のサービスのタスク実行ロールを許可してください（[エンドポイントポリシーを使用して VPC エンドポイントへのアクセスを制御する](https://docs.aws.amazon.com/ja_jp/vpc/latest/privatelink/vpc-endpoints-access.html)）。local_sandbox が届く S3 のバケットは、S3 ゲートウェイエンドポイントのポリシーで決まります。
 
 ```ts
-import * as ec2 from 'aws-cdk-lib/aws-ec2';
-import * as ecs from 'aws-cdk-lib/aws-ecs';
-import { Bucket } from 'aws-cdk-lib/aws-s3';
-import { Redis } from '../lib/constructs/redis';
-import { ApiService } from '../lib/constructs/dify-services/api';
-import { WebService } from '../lib/constructs/dify-services/web';
-import { AgentServices } from '../lib/constructs/dify-services/agent';
-
-const stack = new DifyOnAwsStack(app, 'DifyOnAwsStack', { /* ... */ });
-new AgentServices(stack, 'Agent', {
-  cluster: stack.node.findChild('Cluster') as ecs.Cluster,
-  vpc: stack.node.findChild('Vpc') as ec2.Vpc,
-  redis: stack.node.findChild('Redis') as Redis,
-  storageBucket: stack.node.findChild('StorageBucket') as Bucket,
-  api: stack.node.findChild('ApiService') as ApiService,
-  web: stack.node.findChild('WebService') as WebService,
-  imageTag: '1.18.0',
-});
+export const props: EnvironmentProps = {
+  // ...
+  customEcrRepositoryName: 'dify-images',
+  enableAgent: true,
+  // 既存の VPC（vpcId）を使う場合だけ
+  agentVpcEndpointSecurityGroupIds: ['sg-0123456789abcdef0'],
+};
 ```
 
 注意:
 
 - local_sandbox のジョブが接続できるのは、Squid のフォワードプロキシ、VPC エンドポイント、EFS だけです。Squid は Dify 1.18.0 の設定ファイルをそのまま使います。スタックの合成時に、2 行の `dstdomain` だけを Cloud Map の名前に置き換えます（[`squid/UPSTREAM.md`](../lib/constructs/dify-services/squid/UPSTREAM.md) を見てください）。
 - Community エディションでは、Agent のプレビュー（下書きの実行）は使えません。Agent を公開して、Service API から呼んでください。
+- `bin/cdk.ts` に `new AgentServices(stack, 'Agent', ...)` を書き足して Agent を有効にしていた場合は、それを消して `enableAgent: true` にしてください。合成されるテンプレートは同じです。

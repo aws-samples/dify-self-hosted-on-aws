@@ -54,37 +54,25 @@ Do not deploy the 1.13 images on the database that is already migrated to 1.18. 
 
 ## Optional: enabling Dify Agent
 
-Dify 1.18 adds the Agent (agent_backend and local_sandbox). This project provides the `AgentServices` construct ([`agent.ts`](../lib/constructs/dify-services/agent.ts)). It is not enabled by default.
+Dify 1.18 adds the Agent (agent_backend and local_sandbox). This project deploys it, together with a Squid forward proxy that limits the egress of local_sandbox, when you set `enableAgent: true` in [`bin/cdk.ts`](../bin/cdk.ts). It is not enabled by default.
 
 Prerequisites:
 
-- The VPC is created by this stack. An existing VPC (`vpcId`) is not supported.
 - `customEcrRepositoryName` is set, and the images are copied with `npx ts-node scripts/copy-to-ecr.ts`. The script also copies the images of the Agent (`dify-agent-backend`, `dify-agent-local-sandbox`, only when `difyImageTag` is 1.18.0 or later) and the Squid image used on a closed network.
-
-Add the construct after `DifyOnAwsStack` in [`bin/cdk.ts`](../bin/cdk.ts):
+- If you import an existing VPC (`vpcId`), the VPC must already have the interface endpoints of ECR (`ecr.api` and `ecr.dkr`), Secrets Manager and CloudWatch Logs with private DNS enabled, and the S3 gateway endpoint associated with the route tables of the private (or isolated) subnets. Set the security group IDs of the interface endpoints to `agentVpcEndpointSecurityGroupIds`. The stack allows HTTPS from the Agent services to these security groups and does not create any endpoint. If the endpoints have custom endpoint policies, allow the task execution roles of the Agent services (see [Control access to VPC endpoints using endpoint policies](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)). The S3 buckets that local_sandbox can reach are determined by the policy of your S3 gateway endpoint.
 
 ```ts
-import * as ec2 from 'aws-cdk-lib/aws-ec2';
-import * as ecs from 'aws-cdk-lib/aws-ecs';
-import { Bucket } from 'aws-cdk-lib/aws-s3';
-import { Redis } from '../lib/constructs/redis';
-import { ApiService } from '../lib/constructs/dify-services/api';
-import { WebService } from '../lib/constructs/dify-services/web';
-import { AgentServices } from '../lib/constructs/dify-services/agent';
-
-const stack = new DifyOnAwsStack(app, 'DifyOnAwsStack', { /* ... */ });
-new AgentServices(stack, 'Agent', {
-  cluster: stack.node.findChild('Cluster') as ecs.Cluster,
-  vpc: stack.node.findChild('Vpc') as ec2.Vpc,
-  redis: stack.node.findChild('Redis') as Redis,
-  storageBucket: stack.node.findChild('StorageBucket') as Bucket,
-  api: stack.node.findChild('ApiService') as ApiService,
-  web: stack.node.findChild('WebService') as WebService,
-  imageTag: '1.18.0',
-});
+export const props: EnvironmentProps = {
+  // ...
+  customEcrRepositoryName: 'dify-images',
+  enableAgent: true,
+  // only when you import an existing VPC (vpcId)
+  agentVpcEndpointSecurityGroupIds: ['sg-0123456789abcdef0'],
+};
 ```
 
 Notes:
 
 - The jobs of local_sandbox can reach only the Squid forward proxy, the VPC endpoints and EFS. Squid uses the upstream configuration files of Dify 1.18.0; only the two `dstdomain` lines are replaced with the Cloud Map names when the stack is synthesized (see [`squid/UPSTREAM.md`](../lib/constructs/dify-services/squid/UPSTREAM.md)).
 - In the Community edition, the preview (draft run) of an Agent is not available. Publish the Agent and call it through the Service API.
+- If you enabled the Agent by adding `new AgentServices(stack, 'Agent', ...)` to `bin/cdk.ts`, remove it and set `enableAgent: true` instead. The synthesized template is the same.
