@@ -2401,7 +2401,7 @@ exports[`Snapshot test 1`] = `
             ],
             "Essential": true,
             "Image": {
-              "Fn::Sub": "123456789012.dkr.ecr.us-west-2.\${AWS::URLSuffix}/cdk-hnb659fds-container-assets-123456789012-us-west-2:16883b7d2a0a541df62c61f211e38a00aa51c79103ed6933e3d45954d8e578e8",
+              "Fn::Sub": "123456789012.dkr.ecr.us-west-2.\${AWS::URLSuffix}/cdk-hnb659fds-container-assets-123456789012-us-west-2:35ca523ff9af72720751a2f5e9dde92679b57967094b54cda58926c08216e4d8",
             },
             "LogConfiguration": {
               "LogDriver": "awslogs",
