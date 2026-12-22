@@ -1,20 +1,11 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import { props } from '../bin/cdk';
+import { ImageToCopy, imagesToCopy } from './copy-to-ecr-images';
 
 const execAsync = promisify(exec);
 
-const difyImageTag = props.difyImageTag ?? 'latest';
-const difySandboxImageTag = props.difySandboxImageTag ?? 'latest';
-const difyPluginDaemonImageTag = props.difyPluginDaemonImageTag ?? 'main-local';
 const repositoryName = props.customEcrRepositoryName;
-
-const DOCKER_HUB_IMAGES = [
-  `langgenius/dify-web:${difyImageTag}`,
-  `langgenius/dify-api:${difyImageTag}`,
-  `langgenius/dify-sandbox:${difySandboxImageTag}`,
-  `langgenius/dify-plugin-daemon:${difyPluginDaemonImageTag}`,
-];
 
 interface AWSConfig {
   accountId: string;
@@ -58,16 +49,15 @@ async function ensureECRRepository(repositoryName: string, awsConfig: AWSConfig)
   }
 }
 
-async function processImage(dockerHubImage: string, repositoryName: string, awsConfig: AWSConfig): Promise<void> {
+async function processImage(image: ImageToCopy, repositoryName: string, awsConfig: AWSConfig): Promise<void> {
   try {
     const { accountId, region } = awsConfig;
-    const ecrImageTag = dockerHubImage.replace(':', '_').replace('langgenius/', '');
-    const ecrImageUri = `${accountId}.dkr.ecr.${region}.amazonaws.com/${repositoryName}:${ecrImageTag}`;
+    const ecrImageUri = `${accountId}.dkr.ecr.${region}.amazonaws.com/${repositoryName}:${image.tag}`;
 
-    await execAsync(`docker buildx imagetools create --tag "${ecrImageUri}" "${dockerHubImage}"`);
-    console.log(`Successfully processed image: ${dockerHubImage}`);
+    await execAsync(`docker buildx imagetools create --tag "${ecrImageUri}" "${image.source}"`);
+    console.log(`Successfully processed image: ${image.source}`);
   } catch (error) {
-    throw new Error(`Failed to process image ${dockerHubImage}: ${error}`);
+    throw new Error(`Failed to process image ${image.source}: ${error}`);
   }
 }
 
@@ -84,9 +74,9 @@ async function main(): Promise<void> {
   await loginToECR(awsConfig);
   await ensureECRRepository(repositoryName, awsConfig);
 
-  for (const dockerHubImage of DOCKER_HUB_IMAGES) {
-    console.log(`Processing image: ${dockerHubImage}`);
-    await processImage(dockerHubImage, repositoryName, awsConfig);
+  for (const image of imagesToCopy(props)) {
+    console.log(`Processing image: ${image.source}`);
+    await processImage(image, repositoryName, awsConfig);
   }
 
   console.log('All images have been processed successfully!');

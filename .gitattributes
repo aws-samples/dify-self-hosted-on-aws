@@ -1,0 +1,3 @@
+lib/constructs/dify-services/squid/squid-agent.conf.template -text
+lib/constructs/dify-services/squid/squid-common.conf.template -text
+lib/constructs/dify-services/squid/docker-agent-entrypoint.sh -text

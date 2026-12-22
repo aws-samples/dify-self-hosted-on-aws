@@ -894,7 +894,7 @@ exports[`Snapshot test (with CloudFront) 2`] = `
         "ListenerArn": {
           "Ref": "AlbListener318AEEBA",
         },
-        "Priority": 1,
+        "Priority": 101,
       },
       "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
@@ -925,7 +925,37 @@ exports[`Snapshot test (with CloudFront) 2`] = `
         "ListenerArn": {
           "Ref": "AlbListener318AEEBA",
         },
-        "Priority": 2,
+        "Priority": 102,
+      },
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+    },
+    "AlbListenerApi2RuleE40D9C7D": {
+      "Properties": {
+        "Actions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "AlbApiTargetGroupInternal2EB9930E",
+            },
+            "Type": "forward",
+          },
+        ],
+        "Conditions": [
+          {
+            "Field": "path-pattern",
+            "PathPatternConfig": {
+              "Values": [
+                "/mcp",
+                "/openapi",
+                "/mcp/*",
+                "/openapi/*",
+              ],
+            },
+          },
+        ],
+        "ListenerArn": {
+          "Ref": "AlbListener318AEEBA",
+        },
+        "Priority": 103,
       },
       "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
@@ -953,7 +983,7 @@ exports[`Snapshot test (with CloudFront) 2`] = `
         "ListenerArn": {
           "Ref": "AlbListener318AEEBA",
         },
-        "Priority": 3,
+        "Priority": 201,
       },
       "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
@@ -980,7 +1010,7 @@ exports[`Snapshot test (with CloudFront) 2`] = `
         "ListenerArn": {
           "Ref": "AlbListener318AEEBA",
         },
-        "Priority": 4,
+        "Priority": 301,
       },
       "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
@@ -1225,10 +1255,45 @@ exports[`Snapshot test (with CloudFront) 2`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "ApiServiceFargateServiceCloudmapService27F89EE8": {
+      "DependsOn": [
+        "ApiServiceTaskTaskRoleDefaultPolicy982AD2DC",
+        "ApiServiceTaskTaskRole06F87EBE",
+      ],
+      "Properties": {
+        "DnsConfig": {
+          "DnsRecords": [
+            {
+              "TTL": 10,
+              "Type": "A",
+            },
+          ],
+          "NamespaceId": {
+            "Fn::GetAtt": [
+              "ClusterDefaultServiceDiscoveryNamespaceC336F9B4",
+              "Id",
+            ],
+          },
+          "RoutingPolicy": "MULTIVALUE",
+        },
+        "HealthCheckCustomConfig": {
+          "FailureThreshold": 1,
+        },
+        "Name": "api",
+        "NamespaceId": {
+          "Fn::GetAtt": [
+            "ClusterDefaultServiceDiscoveryNamespaceC336F9B4",
+            "Id",
+          ],
+        },
+      },
+      "Type": "AWS::ServiceDiscovery::Service",
+    },
     "ApiServiceFargateServiceE4EA9E4E": {
       "DependsOn": [
         "AlbListenerApi0Rule033B7A48",
         "AlbListenerApi1RuleDF535F10",
+        "AlbListenerApi2RuleE40D9C7D",
         "AlbListenerExtension0Rule76BF40E2",
         "ApiServiceTaskTaskRoleDefaultPolicy982AD2DC",
         "ApiServiceTaskTaskRole06F87EBE",
@@ -1258,7 +1323,7 @@ exports[`Snapshot test (with CloudFront) 2`] = `
         },
         "EnableECSManagedTags": false,
         "EnableExecuteCommand": true,
-        "HealthCheckGracePeriodSeconds": 60,
+        "HealthCheckGracePeriodSeconds": 300,
         "LoadBalancers": [
           {
             "ContainerName": "Main",
@@ -1296,6 +1361,16 @@ exports[`Snapshot test (with CloudFront) 2`] = `
             ],
           },
         },
+        "ServiceRegistries": [
+          {
+            "RegistryArn": {
+              "Fn::GetAtt": [
+                "ApiServiceFargateServiceCloudmapService27F89EE8",
+                "Arn",
+              ],
+            },
+          },
+        ],
         "TaskDefinition": {
           "Ref": "ApiServiceTask878B1807",
         },
@@ -1371,6 +1446,51 @@ exports[`Snapshot test (with CloudFront) 2`] = `
         "ToPort": 5002,
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ApiServiceFargateServiceSecurityGroupfromTestStackWebServiceFargateServiceSecurityGroup424456D0500160315050": {
+      "DependsOn": [
+        "ApiServiceTaskTaskRoleDefaultPolicy982AD2DC",
+        "ApiServiceTaskTaskRole06F87EBE",
+      ],
+      "Properties": {
+        "Description": "from TestStackWebServiceFargateServiceSecurityGroup424456D0:5001",
+        "FromPort": 5001,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ApiServiceFargateServiceSecurityGroupE31C96C6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "WebServiceFargateServiceSecurityGroup60FE78D6",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5001,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ApiServiceInnerApiKey9C4C7F0B": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "GenerateSecretString": {
+          "PasswordLength": 42,
+        },
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "ApiServicePluginDaemonKeyE432133F": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "GenerateSecretString": {
+          "PasswordLength": 42,
+        },
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
     },
     "ApiServiceTask878B1807": {
       "Properties": {
@@ -1495,6 +1615,10 @@ exports[`Snapshot test (with CloudFront) 2`] = `
               {
                 "Name": "ENDPOINT_URL_TEMPLATE",
                 "Value": "https://dify.example.com/e/{hook_id}",
+              },
+              {
+                "Name": "SERVER_WORKER_CONNECTIONS",
+                "Value": "100",
               },
               {
                 "Name": "MAIL_TYPE",
@@ -1698,13 +1822,13 @@ exports[`Snapshot test (with CloudFront) 2`] = `
               {
                 "Name": "INNER_API_KEY_FOR_PLUGIN",
                 "ValueFrom": {
-                  "Ref": "ApiServiceEncryptionSecretF73F9ECD",
+                  "Ref": "ApiServiceInnerApiKey9C4C7F0B",
                 },
               },
               {
                 "Name": "PLUGIN_DAEMON_KEY",
                 "ValueFrom": {
-                  "Ref": "ApiServiceEncryptionSecretF73F9ECD",
+                  "Ref": "ApiServicePluginDaemonKeyE432133F",
                 },
               },
               {
@@ -2024,7 +2148,7 @@ exports[`Snapshot test (with CloudFront) 2`] = `
               {
                 "Name": "PLUGIN_DAEMON_KEY",
                 "ValueFrom": {
-                  "Ref": "ApiServiceEncryptionSecretF73F9ECD",
+                  "Ref": "ApiServicePluginDaemonKeyE432133F",
                 },
               },
               {
@@ -2584,13 +2708,13 @@ exports[`Snapshot test (with CloudFront) 2`] = `
               {
                 "Name": "DIFY_INNER_API_KEY",
                 "ValueFrom": {
-                  "Ref": "ApiServiceEncryptionSecretF73F9ECD",
+                  "Ref": "ApiServiceInnerApiKey9C4C7F0B",
                 },
               },
               {
                 "Name": "SERVER_KEY",
                 "ValueFrom": {
-                  "Ref": "ApiServiceEncryptionSecretF73F9ECD",
+                  "Ref": "ApiServicePluginDaemonKeyE432133F",
                 },
               },
             ],
@@ -2608,7 +2732,7 @@ exports[`Snapshot test (with CloudFront) 2`] = `
             ],
             "Essential": true,
             "Image": {
-              "Fn::Sub": "123456789012.dkr.ecr.us-west-2.\${AWS::URLSuffix}/cdk-hnb659fds-container-assets-123456789012-us-west-2:64ce6f060d671ff40122ebae64f14d89fd2d3eb82237fae0284034b4de27d0d9",
+              "Fn::Sub": "123456789012.dkr.ecr.us-west-2.\${AWS::URLSuffix}/cdk-hnb659fds-container-assets-123456789012-us-west-2:16883b7d2a0a541df62c61f211e38a00aa51c79103ed6933e3d45954d8e578e8",
             },
             "LogConfiguration": {
               "LogDriver": "awslogs",
@@ -2728,6 +2852,26 @@ exports[`Snapshot test (with CloudFront) 2`] = `
               "Effect": "Allow",
               "Resource": {
                 "Ref": "ApiServiceEncryptionSecretF73F9ECD",
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:GetSecretValue",
+                "secretsmanager:DescribeSecret",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "ApiServiceInnerApiKey9C4C7F0B",
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:GetSecretValue",
+                "secretsmanager:DescribeSecret",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "ApiServicePluginDaemonKeyE432133F",
               },
             },
             {
@@ -2995,6 +3139,15 @@ exports[`Snapshot test (with CloudFront) 2`] = `
       "DeletionPolicy": "Retain",
       "Type": "AWS::Logs::LogGroup",
       "UpdateReplacePolicy": "Retain",
+    },
+    "ClusterDefaultServiceDiscoveryNamespaceC336F9B4": {
+      "Properties": {
+        "Name": "teststack-e82b44c6.internal",
+        "Vpc": {
+          "Ref": "Vpc8378EB38",
+        },
+      },
+      "Type": "AWS::ServiceDiscovery::PrivateDnsNamespace",
     },
     "ClusterEB0386A7": {
       "Properties": {
@@ -4432,6 +4585,12 @@ exports[`Snapshot test (with CloudFront) 2`] = `
     "WebServiceFargateService5BB9529D": {
       "DependsOn": [
         "AlbListenerWeb0RuleE10BEE0F",
+        "ApiServiceFargateServiceCloudmapService27F89EE8",
+        "ApiServiceFargateServiceSecurityGroupfromTestStackAlbSecurityGroup8A47F1DC5001CFAD1D48",
+        "ApiServiceFargateServiceSecurityGroupfromTestStackAlbSecurityGroup8A47F1DC5002033681A8",
+        "ApiServiceFargateServiceSecurityGroupfromTestStackWebServiceFargateServiceSecurityGroup424456D0500160315050",
+        "ApiServiceFargateServiceSecurityGroupE31C96C6",
+        "ApiServiceFargateServiceE4EA9E4E",
         "WebServiceTaskTaskRoleDefaultPolicyC2E32007",
         "WebServiceTaskTaskRole22AA8FAB",
       ],
@@ -4608,6 +4767,10 @@ exports[`Snapshot test (with CloudFront) 2`] = `
               {
                 "Name": "APP_API_URL",
                 "Value": "https://dify.example.com",
+              },
+              {
+                "Name": "SERVER_CONSOLE_API_URL",
+                "Value": "http://api.teststack-e82b44c6.internal:5001",
               },
               {
                 "Name": "HOSTNAME",

@@ -21,14 +21,25 @@ export interface WebServiceProps {
 
   additionalEnvironmentVariables: EnvironmentProps['additionalEnvironmentVariables'];
   useFargateSpot: boolean;
+
+  /**
+   * URL the server side of web uses to call the api (SERVER_CONSOLE_API_URL).
+   * Not set when the user sets SERVER_CONSOLE_API_URL for web in additionalEnvironmentVariables.
+   */
+  serverConsoleApiUrl: string;
 }
 
 export class WebService extends Construct {
+  public readonly service: ecs.FargateService;
+
   constructor(scope: Construct, id: string, props: WebServiceProps) {
     super(scope, id);
 
     const { cluster, alb, debug = false, customRepository } = props;
     const port = 3000;
+    const userSetsServerConsoleApiUrl = (props.additionalEnvironmentVariables ?? []).some(
+      (v) => v.key === 'SERVER_CONSOLE_API_URL' && (v.targets == null || v.targets.includes('web')),
+    );
 
     const taskDefinition = new FargateTaskDefinition(this, 'Task', {
       cpu: 256,
@@ -52,6 +63,10 @@ export class WebService extends Construct {
         // The URL prefix for Web APP frontend, refers to the Web App base URL of WEB service if web app domain is different from console or api domain.
         // example: http://udify.app
         APP_API_URL: alb.url,
+
+        // Used by the server side of web (Next.js) to call api directly inside the VPC (Dify 1.15+).
+        // Not set here when the user provides it, to avoid a duplicated definition (e.g. as a secret).
+        ...(userSetsServerConsoleApiUrl ? {} : { SERVER_CONSOLE_API_URL: props.serverConsoleApiUrl }),
 
         // Setting host to 0.0.0.0 seems necessary for health check to pass.
         // https://nextjs.org/docs/pages/api-reference/next-config-js/output
@@ -80,7 +95,7 @@ export class WebService extends Construct {
       },
     });
 
-    const service = new ecs.FargateService(this, 'FargateService', {
+    this.service = new ecs.FargateService(this, 'FargateService', {
       cluster,
       taskDefinition,
       capacityProviderStrategies: [
@@ -97,6 +112,6 @@ export class WebService extends Construct {
       minHealthyPercent: 100,
     });
 
-    alb.addEcsService('Web', service, port, '/', ['/*']);
+    alb.addEcsService('Web', this.service, port, '/', ['/*'], 301);
   }
 }
