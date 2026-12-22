@@ -147,6 +147,8 @@ The below are the list of configurable parameters and their default values:
 
 You can deploy the system on a closed network (i.e. a VPC without internet gateway or NAT gateway) with a few simple additional steps.
 
+For Bedrock plugin installation using NAT, bundled wheels, or an internal PyPI mirror, see the guide in [English](docs/closed-network-plugins.md) or [日本語](docs/closed-network-plugins.ja.md). The steps below apply to the network without internet egress.
+
 To deploy on a closed network, please follow the steps below:
 
 1. Set configuration parameters in `bin/cdk.ts` as below:
