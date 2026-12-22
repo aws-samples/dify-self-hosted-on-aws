@@ -27,6 +27,13 @@ export interface AgentServicesProps {
    * The image tag of langgenius/dify-agent-backend. Use the same version as the api and web.
    */
   imageTag: string;
+
+  /**
+   * The security group IDs of the existing interface VPC endpoints (ECR api, ECR dkr, Secrets Manager and
+   * CloudWatch Logs, with private DNS enabled). Required with an existing VPC, and ignored with a VPC created by
+   * this stack.
+   */
+  vpcEndpointSecurityGroupIds?: string[];
 }
 
 /**
@@ -36,7 +43,7 @@ export interface AgentServicesProps {
  * local_sandbox can reach only Squid, the VPC endpoints and EFS. Squid can reach only
  * agent_backend /agent-stub/ and api /files/ among the private addresses.
  *
- * This construct is called from the app (not from DifyOnAwsStack) after the api and web are created.
+ * This construct is created by DifyOnAwsStack (`enableAgent: true`) after the api and web are created.
  * It changes the task definitions of the api and web (the AGENT_BACKEND_* and NEXT_PUBLIC_ENABLE_AGENT_V2* variables).
  *
  * All images are the upstream images, not modified. Squid gets the upstream config files of `squid/` as
@@ -44,19 +51,23 @@ export interface AgentServicesProps {
  *
  * Prerequisites:
  * - `customEcrRepositoryName` is set, and the repository has the images `dify-agent-backend_<imageTag>` and
- *   `dify-agent-local-sandbox_<imageTag>` (copy them like the other images). In the closed VPC
- *   (`vpcIsolated: true`) it also has `ubuntu-squid_<first 12 characters of the digest>`.
- * - The VPC is created by this stack. An existing VPC (`vpcId`) is not supported.
+ *   `dify-agent-local-sandbox_<imageTag>` (copy them like the other images). In a closed VPC (`vpcIsolated: true`,
+ *   or an existing VPC with only isolated subnets) it also has `ubuntu-squid_<first 12 characters of the digest>`.
+ * - With an existing VPC (`vpcId`), `vpcEndpointSecurityGroupIds` is set. The VPC already has the interface
+ *   endpoints of ECR api, ECR dkr, Secrets Manager and CloudWatch Logs (private DNS), and the S3 gateway endpoint
+ *   associated with the route tables of the private (or isolated) subnets. No endpoint is created.
  */
 export class AgentServices extends Construct {
   constructor(scope: Construct, id: string, props: AgentServicesProps) {
     super(scope, id);
 
     const { cluster, vpc, redis, api, web, storageBucket } = props;
-    if (!(vpc instanceof ec2.Vpc)) {
+    const existingVpc = !(vpc instanceof ec2.Vpc);
+    if (existingVpc && props.vpcEndpointSecurityGroupIds == null) {
       throw new Error(
-        'AgentServices cannot be used with an existing VPC (vpcId). It creates VPC endpoints with private DNS and a ' +
-          'gateway endpoint in the VPC. Use a VPC created by this stack.',
+        'AgentServices with an existing VPC (vpcId) requires vpcEndpointSecurityGroupIds (agentVpcEndpointSecurityGroupIds ' +
+          'of the stack): the security groups of the existing VPC endpoints of ECR api, ECR dkr, Secrets Manager and ' +
+          'CloudWatch Logs.',
       );
     }
     const stack = Stack.of(this);
@@ -295,6 +306,17 @@ export class AgentServices extends Construct {
     webMain.addEnvironment('NEXT_PUBLIC_ENABLE_AGENT_V2_IN_CHATFLOW', 'true');
 
     // ---- VPC endpoints ----
+    if (existingVpc) {
+      props.vpcEndpointSecurityGroupIds!.forEach((id, i) => {
+        const endpointSecurityGroup = ec2.SecurityGroup.fromSecurityGroupId(this, `VpcEndpointSecurityGroup${i}`, id);
+        for (const service of [localSandbox, agentBackend, squid]) {
+          endpointSecurityGroup.connections.allowFrom(service, ec2.Port.tcp(443));
+        }
+      });
+      localSandbox.node.addDependency(fileSystem.mountTargetsAvailable);
+      return;
+    }
+
     // The closed VPC already has the endpoints (private DNS) and the S3 gateway of VpcEndpoints, and a second
     // endpoint of the same service cannot be created. local_sandbox is only allowed to use the existing ones.
     if (closed) {

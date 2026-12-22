@@ -4187,6 +4187,14 @@ exports[`Snapshot test 1`] = `
                 "Name": "API_AND_WEB_ONLY",
                 "Value": "foo",
               },
+              {
+                "Name": "NEXT_PUBLIC_ENABLE_AGENT_V2",
+                "Value": "false",
+              },
+              {
+                "Name": "NEXT_PUBLIC_ENABLE_AGENT_V2_IN_CHATFLOW",
+                "Value": "false",
+              },
             ],
             "Essential": true,
             "HealthCheck": {

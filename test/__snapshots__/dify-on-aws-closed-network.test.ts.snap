@@ -4512,6 +4512,14 @@ exports[`Snapshot test 1`] = `
                 "Name": "MARKETPLACE_URL",
                 "Value": "https://marketplace.dify.ai",
               },
+              {
+                "Name": "NEXT_PUBLIC_ENABLE_AGENT_V2",
+                "Value": "false",
+              },
+              {
+                "Name": "NEXT_PUBLIC_ENABLE_AGENT_V2_IN_CHATFLOW",
+                "Value": "false",
+              },
             ],
             "Essential": true,
             "HealthCheck": {
