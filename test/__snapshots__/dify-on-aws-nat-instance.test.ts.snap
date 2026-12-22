@@ -3029,7 +3029,7 @@ exports[`Snapshot test (with NAT instance) 1`] = `
         "Description": "Cluster parameter group for aurora-postgresql15",
         "Family": "aurora-postgresql15",
         "Parameters": {
-          "idle_session_timeout": "60000",
+          "idle_session_timeout": "0",
         },
       },
       "Type": "AWS::RDS::DBClusterParameterGroup",
