@@ -31,6 +31,12 @@ Dify Self-Hosted on AWS is an implementation that allows you to deploy the Dify 
 - Provide clear reproduction steps for bugs
 - For feature requests, clearly explain the use case and benefits
 
+## Releases
+
+- Tag AWS deployment releases as `vMAJOR.MINOR.PATCH`, independently of the Dify version. Do not add a separate tag for the Dify version.
+- Bump the patch for backward-compatible fixes (including security fixes), the minor for backward-compatible features, and the major for breaking changes.
+- Include both the AWS deployment version and the supported Dify version in the release title. Link to the upgrade guide at the start of the release notes.
+
 ## Deployment
 
 - Follow the instructions in the README for deployment
