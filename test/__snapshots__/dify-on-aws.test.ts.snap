@@ -2795,6 +2795,31 @@ exports[`Snapshot test 1`] = `
               "Resource": "*",
             },
             {
+              "Action": "bedrock:CallWithBearerToken",
+              "Condition": {
+                "StringEquals": {
+                  "bedrock:bearerTokenType": "SHORT_TERM",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": "bedrock-mantle:CreateInference",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": "bedrock-mantle:CallWithBearerToken",
+              "Condition": {
+                "StringEquals": {
+                  "bedrock-mantle:bearerTokenType": "SHORT_TERM",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
               "Action": [
                 "ssmmessages:CreateControlChannel",
                 "ssmmessages:CreateDataChannel",

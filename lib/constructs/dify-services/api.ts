@@ -503,6 +503,26 @@ export class ApiService extends Construct {
         resources: ['*'],
       }),
     );
+    taskDefinition.taskRole.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['bedrock:CallWithBearerToken'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'bedrock:bearerTokenType': 'SHORT_TERM' } },
+      }),
+    );
+    taskDefinition.taskRole.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['bedrock-mantle:CreateInference'],
+        resources: ['*'],
+      }),
+    );
+    taskDefinition.taskRole.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['bedrock-mantle:CallWithBearerToken'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'bedrock-mantle:bearerTokenType': 'SHORT_TERM' } },
+      }),
+    );
 
     const service = new ecs.FargateService(this, 'FargateService', {
       cluster,
