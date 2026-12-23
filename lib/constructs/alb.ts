@@ -44,13 +44,13 @@ export interface IAlb {
     port: number,
     healthCheckPath: string,
     paths: string[],
+    priority: number,
   ): void;
 }
 
 export class Alb extends Construct implements IAlb {
   public url: string;
 
-  private listenerPriority = 1;
   private listener: ApplicationListener;
   private vpc: IVpc;
 
@@ -112,6 +112,7 @@ export class Alb extends Construct implements IAlb {
     port: number,
     healthCheckPath: string,
     paths: string[],
+    priority: number,
   ) {
     const group = new ApplicationTargetGroup(this, `${id}TargetGroup`, {
       vpc: this.vpc,
@@ -134,7 +135,7 @@ export class Alb extends Construct implements IAlb {
       this.listener.addTargetGroups(`${id}${i}`, {
         targetGroups: [group],
         conditions: [ListenerCondition.pathPatterns(slice)],
-        priority: this.listenerPriority++,
+        priority: priority + i,
       });
     }
   }

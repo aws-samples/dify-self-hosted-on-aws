@@ -59,7 +59,7 @@ export class Postgres extends Construct implements IConnectable {
         engine,
         parameters: {
           // Terminate idle session for Aurora Serverless V2 auto-pause
-          idle_session_timeout: '60000',
+          idle_session_timeout: props.scalesToZero ? '60000' : '0',
         },
       }),
       vpcSubnets: vpc.selectSubnets({ subnets: vpc.privateSubnets.concat(vpc.isolatedSubnets) }),

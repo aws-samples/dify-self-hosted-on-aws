@@ -9,9 +9,9 @@ export const props: EnvironmentProps = {
   awsRegion: 'us-west-2',
   awsAccount: process.env.CDK_DEFAULT_ACCOUNT!,
   // Set Dify version
-  difyImageTag: '1.13.3',
+  difyImageTag: '1.18.0',
   // Set plugin-daemon version to stable release
-  difyPluginDaemonImageTag: '0.5.5-local',
+  difyPluginDaemonImageTag: '0.6.10-local',
 
   // uncomment the below options for less expensive configuration:
   // isRedisMultiAz: false,

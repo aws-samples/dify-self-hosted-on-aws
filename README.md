@@ -58,6 +58,11 @@ DifyOnAwsStack.DifyUrl = https://dify.example.com
 
 You can open the URL with a browser and get started!
 
+> [!NOTE]
+> The server side of the Dify web container calls the API directly inside the VPC, using an AWS Cloud Map private DNS name such as `api.difyonawsstack-543bea8f.internal` (the part after `api.` is derived from the stack name). These calls do not go through the ALB, CloudFront or the NAT, so `allowedIPv4Cidrs` does not need to include any address of the VPC. If you set `SERVER_CONSOLE_API_URL` for web in `additionalEnvironmentVariables`, this project does not set the Cloud Map URL, and you need to make sure that the web tasks can reach the URL you set (for example, allow the public IPs of the NAT if it is the public URL with an IP restriction).
+>
+> If you import an existing VPC (`vpcId`), DNS resolution and DNS hostnames (`enableDnsSupport` and `enableDnsHostnames`) must be enabled in the VPC. If the VPC uses a custom DNS server (via a DHCP option set), forward the queries to the Amazon-provided DNS server (the VPC CIDR base plus two), otherwise the private DNS name cannot be resolved. See [Considerations when working with a private hosted zone](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html).
+
 ### Deploy from CloudShell
 
 You can use a dedicated script that works even in an environment with limited storage space such as [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html).
@@ -83,9 +88,9 @@ After logged in, you can setup Dify to use Bedrock LLMs.
 > [!IMPORTANT]  
 > Before setting up models in Dify, you have to **enable models** you want to use in Bedrock management console. Please read [this document](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html#model-access-add) for more details.
 
-Go to settings by clicking the right-top profile, click `WORKSPACE -> Model Provider`, and select `AWS Bedrock model`.
+Click `Integrations -> Model Provider`, install `Amazon Bedrock`, and click `Add API Key` on it.
 
-IAM policies are already configured properly, so you can just select a correct AWS region (where the models are enabled) to use Bedrock models, and click `Save`.
+IAM policies are already configured properly, so you can keep `IAM Role` as the authentication method, select a correct AWS region (where the models are enabled), and click `Save`.
 
 ![model-setup](./imgs/model-setup.png)
 
@@ -104,13 +109,13 @@ Please also refer to this blog article for more details: [Using any Python libra
 
 You can use the [External Knowledge Base feature](https://docs.dify.ai/guides/knowledge-base/connect-external-knowledge) to connect to [Amazon Bedrock Knowledge Bases](https://aws.amazon.com/bedrock/knowledge-bases/). Because the external knowledge API is deployed as a sidecar of Dify API, you can use the feature immediately with the following steps:
 
-1. Click Dify -> Knowledge -> Add an External Knowledge API button.
+1. Click Dify -> Knowledge -> External Knowledge API -> Add an External Knowledge API button.
     * ![add external knowledge api](./imgs/add-external-knowledge-api.png)
 2. Fill the form as below:
     1. Name: any name as you like (e.g. `Bedrock Knowledge Bases`)
     2. API Endpoint: `http://localhost:8000`
     3. API Key: `dummy-key` (you can configure it by editing `BEARER_TOKEN` environment variable in [`api.ts`](./lib/constructs/dify-services/api.ts).)
-3. Click Dify -> Knowledge -> Create Knowledge -> Connect to an External Knowledge Base
+3. Click Dify -> Knowledge -> Create -> Connect to an External Knowledge Base
     * ![Connect to an External Knowledge Base](./imgs/connect-to-an-externa-lknowledge-base.png)
 4. Fill the form as below
     1. External Knowledge Name / Knowledge Description: any string
@@ -141,6 +146,8 @@ The below are the list of configurable parameters and their default values:
 ### Deploying to a closed network (a.k.a 閉域要件)
 
 You can deploy the system on a closed network (i.e. a VPC without internet gateway or NAT gateway) with a few simple additional steps.
+
+For Bedrock plugin installation using NAT, bundled wheels, or an internal PyPI mirror, see the guide in [English](docs/closed-network-plugins.md) or [日本語](docs/closed-network-plugins.ja.md). The steps below apply to the network without internet egress.
 
 To deploy on a closed network, please follow the steps below:
 
@@ -181,6 +188,7 @@ To deploy on a closed network, please follow the steps below:
 4. If you are using an existing VPC (`vpcId` property), make sure the required VPC endpoints are provisioned before deployment.
     * See [`vpc-endpoints.ts`](lib/constructs/vpc-endpoints.ts) for the list of required VPC endpoints.
     * If you let CDK create a VPC (by setting `vpcIsolated: true`), all the endpoints are created automatically.
+    * No additional VPC endpoint is required for the Cloud Map private DNS name used by the web container to call the API.
 5. Deploy the CDK project following the [Deploy](#deploy) section.
 6. After the deployment, please configure Bedrock in Dify with the same AWS region as your VPC (see [setup section](#setup-dify-to-use-bedrock))
     * This is **only required** if Bedrock API in other regions are not accessible from your vpc subnets.
@@ -256,11 +264,19 @@ export const props: EnvironmentProps = {
 4. Deploy the stack by `cdk deploy` command.
 5. Now you can [import data from Notion](https://docs.dify.ai/guides/knowledge-base/create-knowledge-and-upload-documents/1.-import-text-data/1.1-import-data-from-notion).
 
+### Use difyctl
+
+[difyctl](https://github.com/langgenius/dify/tree/main/cli) calls the `/openapi/v1` endpoints of the API, which are disabled by default. To enable them, set `OPENAPI_ENABLED` to `true` for `api` in `additionalEnvironmentVariables`. difyctl accepts only an `https://` server URL, so use CloudFront (the default) or `domainName`.
+
 ### Setup Email (SMTP) for user invitation
 
 You can let Dify send emails to invite new users or reset passwords. To enable the feature, set `setupEmail` and `domainName` property in `bin/cdk.ts`. Note that you can only configure one email server (Amazon SES Identity) per `domainName` property.
 
 After a successful deployment, you have to move out from SES sandbox to send emails to non-verified addresses and domains. Please refer to the document for more details: [Request production access (Moving out of the Amazon SES sandbox)](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
+
+### Upgrading from Dify 1.13 to 1.18
+
+See [Upgrading from Dify 1.13 to 1.18](docs/upgrade-1.13-to-1.18.md). It also describes how to enable Dify Agent.
 
 ### Running commands in Dify container
 
@@ -297,6 +313,8 @@ npx cdk destroy --force
 
 If you set `customEcrRepositoryName` and have run the `copy-to-ecr.ts` script, please remove the container repository and images in it manually.
 
+If you deployed with `simple-deploy.sh`, also delete the `DifySimpleDeployStack` stack. It contains a CodeBuild project that runs with `AdministratorAccess`.
+
 ## Cost
 
 The following table provides a sample cost breakdown for deploying this system in the us-east-1 (N. Virginia) region for one month (when deployed using less expensive configuration).
@@ -309,10 +327,10 @@ The following table provides a sample cost breakdown for deploying this system i
 | ECS (Fargate) | Dify-web 1 task running 24/7 (256CPU / 512MB) | $2.7 |
 | ECS (Fargate) | Dify-api/worker 1 task running 24/7 (1024CPU / 4096MB) | $12.6 |
 | Application Load Balancer | ALB-hour per month | $17.5 |
-| VPC | NAT Instances t4g.micro x1 | $6.1 |
+| VPC | NAT Instances t4g.small x1 | $12.3 |
 | VPC | Public IP address x1 | $3.6 |
 | Secrets Manager | Secret x3 | $1.2 |
-| TOTAL | estimate per month | $52.9 |
+| TOTAL | estimate per month | $59.1 |
 
 Note that you have to pay LLM cost (e.g. Amazon Bedrock ) in addition to the above, which totally depends on your specific use case.
 

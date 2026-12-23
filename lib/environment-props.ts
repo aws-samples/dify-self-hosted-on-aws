@@ -29,7 +29,7 @@ export interface EnvironmentProps {
   allowedIPv6Cidrs?: string[];
 
   /**
-   * Use t4g.micro NAT instances instead of NAT Gateway.
+   * Use t4g.small NAT instances instead of NAT Gateway.
    * This property is ignored when you import an existing VPC (see {@link vpcId}.)
    * @default false
    */
@@ -44,7 +44,8 @@ export interface EnvironmentProps {
 
   /**
    * If set, it imports the existing VPC instead of creating a new one.
-   * The VPC must have one or more public and private subnets.
+   * The VPC must have one or more public and private subnets, or only isolated subnets with the VPC endpoints for a
+   * closed network. With {@link enableAgent}, also set {@link agentVpcEndpointSecurityGroupIds}.
    * @default create a new VPC
    */
   vpcId?: string;
@@ -165,6 +166,26 @@ export interface EnvironmentProps {
    * @default Images are pulled from Docker Hub.
    */
   customEcrRepositoryName?: string;
+
+  /**
+   * If true, it deploys Dify Agent (agent_backend, local_sandbox and the Squid forward proxy for local_sandbox).
+   * You must set {@link customEcrRepositoryName} and copy the images of Dify Agent to the repository.
+   * When you import an existing VPC (see {@link vpcId}), you must also set {@link agentVpcEndpointSecurityGroupIds}.
+   * (See README.md for more details.)
+   *
+   * @default false
+   */
+  enableAgent?: boolean;
+
+  /**
+   * The security group IDs of the existing interface VPC endpoints (ECR api, ECR dkr, Secrets Manager and
+   * CloudWatch Logs, with private DNS enabled) that Dify Agent uses in an existing VPC (see {@link vpcId}).
+   * The S3 gateway endpoint must be associated with the route tables of the private (or isolated) subnets.
+   * This property is required when {@link enableAgent} is true and {@link vpcId} is set, and ignored otherwise.
+   *
+   * @default No security group is used.
+   */
+  agentVpcEndpointSecurityGroupIds?: string[];
 
   /**
    *

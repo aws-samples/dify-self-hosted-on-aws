@@ -2,6 +2,7 @@ import { CpuArchitecture, FargateTaskDefinition, ICluster } from 'aws-cdk-lib/aw
 import { Construct } from 'constructs';
 import { CfnOutput, Duration, Stack, aws_ecs as ecs } from 'aws-cdk-lib';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
+import { IConnectable, Port } from 'aws-cdk-lib/aws-ec2';
 import { AccessKey, ManagedPolicy, PolicyStatement, User } from 'aws-cdk-lib/aws-iam';
 import { Postgres } from '../postgres';
 import { Redis } from '../redis';
@@ -54,11 +55,25 @@ export interface ApiServiceProps {
 }
 
 export class ApiService extends Construct {
+  /** URL of the api through the Cloud Map private DNS namespace of the cluster. Only reachable inside the VPC. */
+  public readonly internalUrl: string;
+  public readonly service: ecs.FargateService;
+  /** Key shared by api (INNER_API_KEY_FOR_PLUGIN) and its callers of the inner API (plugin-daemon, agent_backend). */
+  public readonly innerApiKey: Secret;
+  /** Key shared by api (PLUGIN_DAEMON_KEY) and plugin-daemon (SERVER_KEY) and its callers (agent_backend). */
+  public readonly pluginDaemonKey: Secret;
+  private readonly port = 5001;
+
+  /** Allow the peer (e.g. the web service) to reach the api container directly. */
+  public allowFrom(peer: IConnectable) {
+    this.service.connections.allowFrom(peer, Port.tcp(this.port));
+  }
+
   constructor(scope: Construct, id: string, props: ApiServiceProps) {
     super(scope, id);
 
     const { cluster, alb, postgres, redis, storageBucket, email, debug = false, customRepository } = props;
-    const port = 5001;
+    const port = this.port;
     const pluginDaemonPort = 5002;
     const volumeName = 'sandbox';
 
@@ -76,6 +91,17 @@ export class ApiService extends Construct {
     });
 
     const encryptionSecret = new Secret(this, 'EncryptionSecret', {
+      generateSecretString: {
+        passwordLength: 42,
+      },
+    });
+    // keys that are not SECRET_KEY, so that the callers of the inner API and plugin-daemon do not need SECRET_KEY
+    this.innerApiKey = new Secret(this, 'InnerApiKey', {
+      generateSecretString: {
+        passwordLength: 42,
+      },
+    });
+    this.pluginDaemonKey = new Secret(this, 'PluginDaemonKey', {
       generateSecretString: {
         passwordLength: 42,
       },
@@ -146,6 +172,9 @@ export class ApiService extends Construct {
         // used for Dify Extension endpoint URLs
         ENDPOINT_URL_TEMPLATE: `${alb.url}/e/{hook_id}`,
 
+        // The maximum number of concurrent connections the gunicorn worker accepts.
+        SERVER_WORKER_CONNECTIONS: '100',
+
         ...(email
           ? {
               MAIL_TYPE: 'smtp',
@@ -177,8 +206,8 @@ export class ApiService extends Construct {
         CELERY_BROKER_URL: ecs.Secret.fromSsmParameter(redis.brokerUrl),
         SECRET_KEY: ecs.Secret.fromSecretsManager(encryptionSecret),
         CODE_EXECUTION_API_KEY: ecs.Secret.fromSecretsManager(encryptionSecret), // is it ok to reuse this?
-        INNER_API_KEY_FOR_PLUGIN: ecs.Secret.fromSecretsManager(encryptionSecret), // is it ok to reuse this?
-        PLUGIN_DAEMON_KEY: ecs.Secret.fromSecretsManager(encryptionSecret), // is it ok to reuse this?
+        INNER_API_KEY_FOR_PLUGIN: ecs.Secret.fromSecretsManager(this.innerApiKey),
+        PLUGIN_DAEMON_KEY: ecs.Secret.fromSecretsManager(this.pluginDaemonKey),
         ...(email
           ? {
               SMTP_USERNAME: ecs.Secret.fromSecretsManager(email.smtpCredentials, 'username'),
@@ -203,6 +232,7 @@ export class ApiService extends Construct {
         : ecs.ContainerImage.fromRegistry(`langgenius/dify-api:${props.imageTag}`),
       environment: {
         MODE: 'worker',
+        CELERY_WORKER_AMOUNT: '4',
         // The log level for the application. Supported values are `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`
         LOG_LEVEL: debug ? 'DEBUG' : 'ERROR',
         // enable DEBUG mode to output more logs
@@ -270,7 +300,7 @@ export class ApiService extends Construct {
         CELERY_BROKER_URL: ecs.Secret.fromSsmParameter(redis.brokerUrl),
         SECRET_KEY: ecs.Secret.fromSecretsManager(encryptionSecret),
         CODE_EXECUTION_API_KEY: ecs.Secret.fromSecretsManager(encryptionSecret),
-        PLUGIN_DAEMON_KEY: ecs.Secret.fromSecretsManager(encryptionSecret),
+        PLUGIN_DAEMON_KEY: ecs.Secret.fromSecretsManager(this.pluginDaemonKey),
         ...(email
           ? {
               SMTP_USERNAME: ecs.Secret.fromSecretsManager(email.smtpCredentials, 'username'),
@@ -433,8 +463,8 @@ export class ApiService extends Construct {
         PGVECTOR_PASSWORD: ecs.Secret.fromSecretsManager(postgres.secret, 'password'),
         REDIS_PASSWORD: ecs.Secret.fromSecretsManager(redis.secret),
         CELERY_BROKER_URL: ecs.Secret.fromSsmParameter(redis.brokerUrl),
-        DIFY_INNER_API_KEY: ecs.Secret.fromSecretsManager(encryptionSecret), // is it ok to reuse this?
-        SERVER_KEY: ecs.Secret.fromSecretsManager(encryptionSecret), // is it ok to reuse this?
+        DIFY_INNER_API_KEY: ecs.Secret.fromSecretsManager(this.innerApiKey),
+        SERVER_KEY: ecs.Secret.fromSecretsManager(this.pluginDaemonKey),
       },
       logging: ecs.LogDriver.awsLogs({
         streamPrefix: 'log',
@@ -474,6 +504,26 @@ export class ApiService extends Construct {
         resources: ['*'],
       }),
     );
+    taskDefinition.taskRole.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['bedrock:CallWithBearerToken'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'bedrock:bearerTokenType': 'SHORT_TERM' } },
+      }),
+    );
+    taskDefinition.taskRole.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['bedrock-mantle:CreateInference'],
+        resources: ['*'],
+      }),
+    );
+    taskDefinition.taskRole.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['bedrock-mantle:CallWithBearerToken'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'bedrock-mantle:bearerTokenType': 'SHORT_TERM' } },
+      }),
+    );
 
     const service = new ecs.FargateService(this, 'FargateService', {
       cluster,
@@ -490,20 +540,35 @@ export class ApiService extends Construct {
       ],
       enableExecuteCommand: true,
       minHealthyPercent: 100,
+      // give the task time to finish the startup (including the database migration) before the ALB health check counts
+      healthCheckGracePeriod: Duration.seconds(300),
+      // register the service in the default Cloud Map namespace of the cluster (A record, multivalue)
+      cloudMapOptions: { name: 'api', dnsTtl: Duration.seconds(10) },
       // desiredCount: 3, // set this for scaling out (default: 1)
     });
+    this.service = service;
+    this.internalUrl = `http://api.${cluster.defaultCloudMapNamespace!.namespaceName}:${port}`;
 
     postgres.connections.allowDefaultPortFrom(service);
     redis.connections.allowDefaultPortFrom(service);
 
     const paths = ['/console/api', '/api', '/v1', '/files', '/triggers'];
-    alb.addEcsService('Api', service, port, '/health', [...paths, ...paths.map((p) => `${p}/*`)]);
+    const extraPaths = ['/mcp', '/openapi'];
+    alb.addEcsService(
+      'Api',
+      service,
+      port,
+      '/health',
+      [...paths, ...paths.map((p) => `${p}/*`), ...extraPaths, ...extraPaths.map((p) => `${p}/*`)],
+      101,
+    );
     alb.addEcsService(
       'Extension',
       service.loadBalancerTarget({ containerName: 'PluginDaemon', containerPort: pluginDaemonPort }),
       pluginDaemonPort,
       '/health/check',
       ['/e', '/e/*'],
+      201,
     );
 
     new AwsCustomResource(this, 'CreatePluginsPlaceholder', {

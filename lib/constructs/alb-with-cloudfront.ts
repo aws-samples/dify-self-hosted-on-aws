@@ -47,7 +47,6 @@ export interface AlbProps {
 export class AlbWithCloudFront extends Construct implements IAlb {
   public url: string;
 
-  private listenerPriority = 1;
   private listener: ApplicationListener;
   private vpc: IVpc;
   private cloudFrontPrefixListCustomResource: AwsCustomResource | undefined;
@@ -151,6 +150,7 @@ export class AlbWithCloudFront extends Construct implements IAlb {
     port: number,
     healthCheckPath: string,
     paths: string[],
+    priority: number,
   ) {
     // we need different target group ids for different albs because a single target group can be attached to only one alb.
     const group = new ApplicationTargetGroup(this, `${id}TargetGroupInternal`, {
@@ -174,7 +174,7 @@ export class AlbWithCloudFront extends Construct implements IAlb {
       this.listener.addTargetGroups(`${id}${i}`, {
         targetGroups: [group],
         conditions: [ListenerCondition.pathPatterns(slice)],
-        priority: this.listenerPriority++,
+        priority: priority + i,
       });
     }
   }

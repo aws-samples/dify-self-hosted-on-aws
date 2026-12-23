@@ -45,12 +45,14 @@ class ExternalDatasetService:
                         "score_threshold", 0.0
                     ):
                         continue
+                    metadata = retrieval_result.get("metadata") or {}
                     result = {
-                        "metadata": retrieval_result.get("metadata"),
+                        "metadata": metadata,
                         "score": retrieval_result.get("score"),
-                        "title": retrieval_result.get("metadata").get(
-                            "x-amz-bedrock-kb-source-uri"
-                        ),
+                        "title": metadata.get("x-amz-bedrock-kb-source-uri")
+                        or retrieval_result.get("location", {})
+                        .get("s3Location", {})
+                        .get("uri"),
                         "content": retrieval_result.get("content").get("text"),
                     }
                     results.append(result)
